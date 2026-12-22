@@ -1,38 +1,38 @@
 package com.pryanya.visual;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
 import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.option.KeyBinding;
-import net.minecraft.client.render.RenderTickCounter;
-import net.minecraft.client.util.InputUtil;
-import net.minecraft.text.Text;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.client.DeltaTracker;
+import net.minecraft.client.KeyMapping;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
 import org.lwjgl.glfw.GLFW;
 
 public class PryanyaVisualClient implements ClientModInitializer {
 
     private static boolean enabled = true;
-    private static KeyBinding toggleKey;
+    private static KeyMapping toggleKey;
 
     @Override
     public void onInitializeClient() {
-        toggleKey = KeyBindingHelper.registerKeyBinding(new KeyBinding(
+        toggleKey = KeyBindingHelper.registerKeyBinding(new KeyMapping(
                 "key.pryanya.toggle",
-                InputUtil.Type.KEYSYM,
+                InputConstants.Type.KEYSYM,
                 GLFW.GLFW_KEY_RIGHT_SHIFT,
                 "category.pryanya.visual"
         ));
 
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
-            while (toggleKey.wasPressed()) {
+            while (toggleKey.consumeClick()) {
                 enabled = !enabled;
                 if (client.player != null) {
-                    client.player.sendMessage(
-                            Text.literal("§6[Пряня] §fВизуал: " + (enabled ? "§aВКЛ" : "§cВЫКЛ")),
+                    client.player.displayClientMessage(
+                            Component.literal("§6[Пряня] §fВизуал: " + (enabled ? "§aВКЛ" : "§cВЫКЛ")),
                             true
                     );
                 }
@@ -42,14 +42,14 @@ public class PryanyaVisualClient implements ClientModInitializer {
         HudRenderCallback.EVENT.register(this::renderHud);
     }
 
-    private void renderHud(DrawContext context, RenderTickCounter tickCounter) {
-        MinecraftClient client = MinecraftClient.getInstance();
-        if (!enabled || client.player == null || client.getDebugHud().shouldShowDebugHud()) {
+    private void renderHud(GuiGraphics graphics, DeltaTracker deltaTracker) {
+        Minecraft client = Minecraft.getInstance();
+        if (!enabled || client.player == null || client.getDebugOverlay().showDebugScreen()) {
             return;
         }
 
-        int fps = client.getCurrentFps();
-        BlockPos pos = client.player.getBlockPos();
+        int fps = client.getFps();
+        BlockPos pos = client.player.blockPosition();
 
         String title = "ПРЯНЯ VISUAL";
         String stats = String.format("FPS: %d  |  XYZ: %d, %d, %d", fps, pos.getX(), pos.getY(), pos.getZ());
@@ -57,8 +57,8 @@ public class PryanyaVisualClient implements ClientModInitializer {
         int padding = 6;
         int x = 8;
         int y = 8;
-        int titleWidth = client.textRenderer.getWidth(title);
-        int statsWidth = client.textRenderer.getWidth(stats);
+        int titleWidth = client.font.width(title);
+        int statsWidth = client.font.width(stats);
         int boxWidth = Math.max(titleWidth, statsWidth) + padding * 2;
         int boxHeight = 28;
 
@@ -67,13 +67,13 @@ public class PryanyaVisualClient implements ClientModInitializer {
         int titleColor = 0xFFFFB84D;
         int textColor = 0xFFF5E6D3;
 
-        context.fill(x, y, x + boxWidth, y + boxHeight, bgColor);
-        context.fill(x, y, x + boxWidth, y + 1, borderColor);
-        context.fill(x, y + boxHeight - 1, x + boxWidth, y + boxHeight, borderColor);
-        context.fill(x, y, x + 1, y + boxHeight, borderColor);
-        context.fill(x + boxWidth - 1, y, x + boxWidth, y + boxHeight, borderColor);
+        graphics.fill(x, y, x + boxWidth, y + boxHeight, bgColor);
+        graphics.fill(x, y, x + boxWidth, y + 1, borderColor);
+        graphics.fill(x, y + boxHeight - 1, x + boxWidth, y + boxHeight, borderColor);
+        graphics.fill(x, y, x + 1, y + boxHeight, borderColor);
+        graphics.fill(x + boxWidth - 1, y, x + boxWidth, y + boxHeight, borderColor);
 
-        context.drawTextWithShadow(client.textRenderer, title, x + padding, y + 5, titleColor);
-        context.drawTextWithShadow(client.textRenderer, stats, x + padding, y + 16, textColor);
+        graphics.drawString(client.font, title, x + padding, y + 5, titleColor, true);
+        graphics.drawString(client.font, stats, x + padding, y + 16, textColor, true);
     }
 }
