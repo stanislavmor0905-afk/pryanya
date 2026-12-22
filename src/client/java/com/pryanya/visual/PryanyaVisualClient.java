@@ -10,9 +10,7 @@ import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.core.BlockPos;
-import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionResult;
@@ -21,8 +19,6 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import org.lwjgl.glfw.GLFW;
-
-import java.util.Collection;
 
 public class PryanyaVisualClient implements ClientModInitializer {
 
@@ -48,25 +44,13 @@ public class PryanyaVisualClient implements ClientModInitializer {
     private static long lastTargetTime = 0L;
     private static float animatedHealth = 20.0f;
 
-    public static final int BG_MAIN = 0xEE140C07;
-    public static final int BG_SIDEBAR = 0xFF1C110A;
-    public static final int BG_CARD = 0xFF24160D;
-    public static final int BG_CARD_HOVER = 0xFF332013;
-    public static final int ACCENT_GOLD = 0xFFFFB84D;
-    public static final int ACCENT_CARAMEL = 0xFFD97724;
-    public static final int TEXT_LIGHT = 0xFFF7EBDD;
-    public static final int TEXT_MUTED = 0xFFB8A28A;
-
     @Override
     public void onInitializeClient() {
         menuKey = KeyBindingHelper.registerKeyBinding(new KeyMapping(
-                "key.pryanya.menu",
-                InputConstants.Type.KEYSYM,
-                GLFW.GLFW_KEY_RIGHT_SHIFT,
-                CATEGORY
+                "key.pryanya.menu", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_RIGHT_SHIFT, CATEGORY
         ));
 
-        AttackEntityCallback.EVENT.register((player, world, hand, entity, hitResult) -> {
+        AttackEntityCallback.EVENT.register((player, world, hand, entity, hit) -> {
             if (world.isClientSide() && entity instanceof LivingEntity living) {
                 currentTarget = living;
                 lastTargetTime = System.currentTimeMillis();
@@ -74,182 +58,86 @@ public class PryanyaVisualClient implements ClientModInitializer {
             return InteractionResult.PASS;
         });
 
-        ClientTickEvents.END_CLIENT_TICK.register(client -> {
+        ClientTickEvents.END_CLIENT_TICK.register(mc -> {
             while (menuKey.consumeClick()) {
-                if (client.screen == null) {
-                    client.setScreen(new PryanyaClickGui());
-                }
+                if (mc.screen == null) mc.setScreen(new PryanyaClickGui());
             }
-
-            if (client.player != null) {
-                if (autoSprint
-                        && client.options.keyUp.isDown()
-                        && !client.player.isShiftKeyDown()
-                        && !client.player.horizontalCollision
-                        && client.player.getFoodData().getFoodLevel() > 6) {
-                    client.player.setSprinting(true);
-                }
+            if (mc.player != null && autoSprint && mc.options.keyUp.isDown()
+                    && !mc.player.isShiftKeyDown() && !mc.player.horizontalCollision
+                    && mc.player.getFoodData().getFoodLevel() > 6) {
+                mc.player.setSprinting(true);
             }
-
-            if (client.crosshairPickEntity instanceof LivingEntity living && living.isAlive()) {
+            if (mc.crosshairPickEntity instanceof LivingEntity living && living.isAlive()) {
                 currentTarget = living;
                 lastTargetTime = System.currentTimeMillis();
             }
-
-            if (currentTarget != null) {
-                if (!currentTarget.isAlive() || System.currentTimeMillis() - lastTargetTime > 4000L) {
-                    currentTarget = null;
-                }
+            if (currentTarget != null && (!currentTarget.isAlive() || System.currentTimeMillis() - lastTargetTime > 4000L)) {
+                currentTarget = null;
             }
         });
 
-        HudRenderCallback.EVENT.register(this::renderAllHud);
+        HudRenderCallback.EVENT.register(this::renderHud);
     }
 
-    private void renderAllHud(GuiGraphics g, DeltaTracker delta) {
+    private void renderHud(GuiGraphics g, DeltaTracker delta) {
         Minecraft mc = Minecraft.getInstance();
-        if (mc.player == null || mc.getDebugOverlay().showDebugScreen()) {
-            return;
+        if (mc.player == null || mc.getDebugOverlay().showDebugScreen()) return;
+
+        int sw = mc.getWindow().getGuiScaledWidth();
+        int sh = mc.getWindow().getGuiScaledHeight();
+
+        if (showWatermark) {
+            BlockPos pos = mc.player.blockPosition();
+            int totems = 0;
+            for (int i = 0; i < mc.player.getInventory().getContainerSize(); i++) {
+                ItemStack s = mc.player.getInventory().getItem(i);
+                if (s.is(Items.TOTEM_OF_UNDYING)) totems += s.getCount();
+            }
+            String sub = String.format("FPS %d • %d, %d, %d • Тотемы: %d", mc.getFps(), pos.getX(), pos.getY(), pos.getZ(), totems);
+            int w = Math.max(mc.font.width("ПРЯНЯ VISUAL"), mc.font.width(sub)) + 18;
+            PryanyaClickGui.box(g, 8, 8, w, 30);
+            g.fill(8, 8, 11, 38, 0xFFFFB84D);
+            g.drawString(mc.font, "ПРЯНЯ VISUAL", 18, 13, 0xFFFFB84D, true);
+            g.drawString(mc.font, sub, 18, 25, 0xFFF7EBDD, true);
         }
-        if (showWatermark) renderWatermarkAndStats(g, mc);
-        if (showEffects) renderEffectsHud(g, mc);
-        if (showTargetHud) renderTargetHud(g, mc);
-        if (showArmor) renderArmorHud(g, mc);
-    }
 
-    private void renderWatermarkAndStats(GuiGraphics g, Minecraft mc) {
-        int fps = mc.getFps();
-        BlockPos pos = mc.player.blockPosition();
-        int totems = countTotems(mc);
-
-        String brand = "ПРЯНЯ VISUAL";
-        String sub = String.format("FPS %d  •  %d, %d, %d  •  Тотемы: %d",
-                fps, pos.getX(), pos.getY(), pos.getZ(), totems);
-
-        int pad = 7;
-        int x = 8;
-        int y = 8;
-        int w = Math.max(mc.font.width(brand), mc.font.width(sub)) + pad * 2 + 4;
-        int h = 30;
-
-        drawStyledBox(g, x, y, w, h);
-        g.fill(x, y, x + 3, y + h, ACCENT_GOLD);
-        g.drawString(mc.font, brand, x + pad + 3, y + 5, ACCENT_GOLD, true);
-        g.drawString(mc.font, sub, x + pad + 3, y + 17, TEXT_LIGHT, true);
-    }
-
-    private void renderEffectsHud(GuiGraphics g, Minecraft mc) {
-        Collection<MobEffectInstance> effects = mc.player.getActiveEffects();
-        if (effects.isEmpty()) return;
-
-        int screenW = mc.getWindow().getGuiScaledWidth();
-        int screenH = mc.getWindow().getGuiScaledHeight();
-        int y = Math.max(45, screenH / 2 - (effects.size() * 20) / 2);
-
-        for (MobEffectInstance effect : effects) {
-            String name = effect.getEffect().value().getDisplayName().getString();
-            int amp = effect.getAmplifier();
-            String level = amp > 0 ? " " + (amp + 1) : "";
-            int ticks = effect.getDuration();
-            String time = effect.isInfiniteDuration() ? "∞" : formatDuration(ticks);
-
-            String leftText = name + level;
-            int w = mc.font.width(leftText + "  " + time) + 16;
-            int h = 18;
-            int x = screenW - w - 8;
-
-            drawStyledBox(g, x, y, w, h);
-            g.fill(x + w - 2, y, x + w, y + h, ACCENT_CARAMEL);
-            g.drawString(mc.font, leftText, x + 6, y + 5, TEXT_LIGHT, true);
-            int timeW = mc.font.width(time);
-            g.drawString(mc.font, time, x + w - timeW - 7, y + 5, ACCENT_GOLD, true);
-            y += h + 3;
+        if (showEffects && !mc.player.getActiveEffects().isEmpty()) {
+            int y = Math.max(45, sh / 2 - mc.player.getActiveEffects().size() * 10);
+            for (MobEffectInstance eff : mc.player.getActiveEffects()) {
+                String name = eff.getEffect().value().getDisplayName().getString() + (eff.getAmplifier() > 0 ? " " + (eff.getAmplifier() + 1) : "");
+                int sec = Math.max(0, eff.getDuration() / 20);
+                String time = eff.isInfiniteDuration() ? "∞" : String.format("%d:%02d", sec / 60, sec % 60);
+                int w = mc.font.width(name + "  " + time) + 16;
+                int x = sw - w - 8;
+                PryanyaClickGui.box(g, x, y, w, 18);
+                g.drawString(mc.font, name, x + 6, y + 5, 0xFFF7EBDD, true);
+                g.drawString(mc.font, time, x + w - mc.font.width(time) - 6, y + 5, 0xFFFFB84D, true);
+                y += 21;
+            }
         }
-    }
 
-    private void renderTargetHud(GuiGraphics g, Minecraft mc) {
-        LivingEntity target = currentTarget;
-        if (target == null && mc.screen instanceof PryanyaClickGui) {
-            target = mc.player;
+        LivingEntity target = (currentTarget == null && mc.screen instanceof PryanyaClickGui) ? mc.player : currentTarget;
+        if (showTargetHud && target != null) {
+            int x = sw / 2 + 16, y = sh / 2 + 10, w = 150, h = 42;
+            float hp = target.getHealth(), max = Math.max(1f, target.getMaxHealth());
+            animatedHealth = Mth.lerp(0.18f, animatedHealth, Mth.clamp(hp, 0f, max));
+            PryanyaClickGui.box(g, x, y, w, h);
+            g.drawString(mc.font, target.getName().getString(), x + 7, y + 6, 0xFFF7EBDD, true);
+            g.drawString(mc.font, String.format("%.1f / %.1f HP", hp, max), x + 7, y + 17, 0xFFB8A28A, true);
+            g.fill(x + 7, y + 30, x + w - 7, y + 36, 0xFF2B1B10);
+            int fill = (int) ((w - 14) * Mth.clamp(animatedHealth / max, 0f, 1f));
+            if (fill > 0) g.fill(x + 7, y + 30, x + 7 + fill, y + 36, 0xFFFFB84D);
         }
-        if (target == null) return;
 
-        int screenW = mc.getWindow().getGuiScaledWidth();
-        int screenH = mc.getWindow().getGuiScaledHeight();
-        int w = 152;
-        int h = 42;
-        int x = screenW / 2 + 16;
-        int y = screenH / 2 + 10;
-
-        float hp = target.getHealth();
-        float maxHp = Math.max(1.0f, target.getMaxHealth());
-        float absorb = target.getAbsorptionAmount();
-
-        animatedHealth = Mth.lerp(0.18f, animatedHealth, Mth.clamp(hp, 0.0f, maxHp));
-        float pct = Mth.clamp(animatedHealth / maxHp, 0.0f, 1.0f);
-
-        drawStyledBox(g, x, y, w, h);
-
-        String name = target.getName().getString();
-        if (mc.font.width(name) > w - 14) {
-            name = mc.font.plainSubstrByWidth(name, w - 20) + "..";
-        }
-        String hpText = absorb > 0
-                ? String.format("%.1f + %.1f HP", hp, absorb)
-                : String.format("%.1f / %.1f HP", hp, maxHp);
-
-        g.drawString(mc.font, name, x + 7, y + 6, TEXT_LIGHT, true);
-        g.drawString(mc.font, hpText, x + 7, y + 17, TEXT_MUTED, true);
-
-        int barX = x + 7;
-        int barY = y + 30;
-        int barW = w - 14;
-        int barH = 6;
-
-        g.fill(barX, barY, barX + barW, barY + barH, 0xFF2B1B10);
-        int fillW = (int) (barW * pct);
-        int barColor = pct > 0.5f ? ACCENT_GOLD : (pct > 0.25f ? 0xFFE67E22 : 0xFFE74C3C);
-        if (fillW > 0) {
-            g.fill(barX, barY, barX + fillW, barY + barH, barColor);
-        }
-    }
-
-    private void renderArmorHud(GuiGraphics g, Minecraft mc) {
-        int screenW = mc.getWindow().getGuiScaledWidth();
-        int screenH = mc.getWindow().getGuiScaledHeight();
-        int x = screenW / 2 + 96;
-        int y = screenH - 22;
-        int offset = 0;
-        for (ItemStack stack : mc.player.getInventory().armor) {
-            if (!stack.isEmpty()) {
-                g.renderItem(stack, x + offset, y);
-                g.renderItemDecorations(mc.font, stack, x + offset, y);
-                offset += 18;
+        if (showArmor) {
+            int off = 0;
+            for (ItemStack s : mc.player.getInventory().armor) {
+                if (!s.isEmpty()) {
+                    g.renderItem(s, sw / 2 + 96 + off, sh - 22);
+                    g.renderItemDecorations(mc.font, s, sw / 2 + 96 + off, sh - 22);
+                    off += 18;
+                }
             }
         }
     }
-
-    public static void drawStyledBox(GuiGraphics g, int x, int y, int w, int h) {
-        g.fill(x, y, x + w, y + h, BG_MAIN);
-        g.fill(x, y, x + w, y + 1, ACCENT_CARAMEL);
-        g.fill(x, y + h - 1, x + w, y + h, ACCENT_CARAMEL);
-        g.fill(x, y, x + 1, y + h, ACCENT_CARAMEL);
-        g.fill(x + w - 1, y, x + w, y + h, ACCENT_CARAMEL);
-    }
-
-    private static int countTotems(Minecraft mc) {
-        int count = 0;
-        for (int i = 0; i < mc.player.getInventory().getContainerSize(); i++) {
-            ItemStack stack = mc.player.getInventory().getItem(i);
-            if (stack.is(Items.TOTEM_OF_UNDYING)) count += stack.getCount();
-        }
-        return count;
-    }
-
-    private static String formatDuration(int ticks) {
-        int totalSec = Math.max(0, ticks / 20);
-        return String.format("%d:%02d", totalSec / 60, totalSec % 60);
-    }
-
-    private static class PryanyaClickGui extends Screen {
-        private int selectedTab = 0;
+}
