@@ -30,7 +30,6 @@ public class PryanyaVisualClient implements ClientModInitializer {
     public static boolean showEffects = true;
     public static boolean showTargetHud = true;
     public static boolean showArmor = true;
-
     public static boolean autoSprint = true;
 
     public static boolean viewModelEnabled = true;
@@ -112,7 +111,6 @@ public class PryanyaVisualClient implements ClientModInitializer {
         if (mc.player == null || mc.getDebugOverlay().showDebugScreen()) {
             return;
         }
-
         if (showWatermark) renderWatermarkAndStats(g, mc);
         if (showEffects) renderEffectsHud(g, mc);
         if (showTargetHud) renderTargetHud(g, mc);
@@ -136,7 +134,6 @@ public class PryanyaVisualClient implements ClientModInitializer {
 
         drawStyledBox(g, x, y, w, h);
         g.fill(x, y, x + 3, y + h, ACCENT_GOLD);
-
         g.drawString(mc.font, brand, x + pad + 3, y + 5, ACCENT_GOLD, true);
         g.drawString(mc.font, sub, x + pad + 3, y + 17, TEXT_LIGHT, true);
     }
@@ -152,7 +149,7 @@ public class PryanyaVisualClient implements ClientModInitializer {
         for (MobEffectInstance effect : effects) {
             String name = effect.getEffect().value().getDisplayName().getString();
             int amp = effect.getAmplifier();
-            String level = amp > 0 ? " " + toRoman(amp + 1) : "";
+            String level = amp > 0 ? " " + (amp + 1) : "";
             int ticks = effect.getDuration();
             String time = effect.isInfiniteDuration() ? "∞" : formatDuration(ticks);
 
@@ -163,11 +160,9 @@ public class PryanyaVisualClient implements ClientModInitializer {
 
             drawStyledBox(g, x, y, w, h);
             g.fill(x + w - 2, y, x + w, y + h, ACCENT_CARAMEL);
-
             g.drawString(mc.font, leftText, x + 6, y + 5, TEXT_LIGHT, true);
             int timeW = mc.font.width(time);
             g.drawString(mc.font, time, x + w - timeW - 7, y + 5, ACCENT_GOLD, true);
-
             y += h + 3;
         }
     }
@@ -181,7 +176,6 @@ public class PryanyaVisualClient implements ClientModInitializer {
 
         int screenW = mc.getWindow().getGuiScaledWidth();
         int screenH = mc.getWindow().getGuiScaledHeight();
-
         int w = 152;
         int h = 42;
         int x = screenW / 2 + 16;
@@ -200,7 +194,6 @@ public class PryanyaVisualClient implements ClientModInitializer {
         if (mc.font.width(name) > w - 14) {
             name = mc.font.plainSubstrByWidth(name, w - 20) + "..";
         }
-
         String hpText = absorb > 0
                 ? String.format("%.1f + %.1f HP", hp, absorb)
                 : String.format("%.1f / %.1f HP", hp, maxHp);
@@ -224,10 +217,8 @@ public class PryanyaVisualClient implements ClientModInitializer {
     private void renderArmorHud(GuiGraphics g, Minecraft mc) {
         int screenW = mc.getWindow().getGuiScaledWidth();
         int screenH = mc.getWindow().getGuiScaledHeight();
-
         int x = screenW / 2 + 96;
         int y = screenH - 22;
-
         int offset = 0;
         for (ItemStack stack : mc.player.getInventory().armor) {
             if (!stack.isEmpty()) {
@@ -260,6 +251,5 @@ public class PryanyaVisualClient implements ClientModInitializer {
         return String.format("%d:%02d", totalSec / 60, totalSec % 60);
     }
 
-    private static String toRoman(int num) {
-        return switch (num) {
-            case 1 -> "I";
+    private static class PryanyaClickGui extends Screen {
+        private int selectedTab = 0;
