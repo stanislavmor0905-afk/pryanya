@@ -11,7 +11,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import org.lwjgl.glfw.GLFW;
 
 public class PryanyaVisualClient implements ClientModInitializer {
@@ -19,7 +19,7 @@ public class PryanyaVisualClient implements ClientModInitializer {
     private static boolean enabled = true;
     private static KeyMapping toggleKey;
     private static final KeyMapping.Category CATEGORY = KeyMapping.Category.register(
-            ResourceLocation.fromNamespaceAndPath("pryanya", "visual")
+            Identifier.fromNamespaceAndPath("pryanya", "visual")
     );
 
     @Override
