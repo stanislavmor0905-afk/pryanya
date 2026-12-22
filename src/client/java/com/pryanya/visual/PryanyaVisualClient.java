@@ -15,6 +15,7 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -50,7 +51,7 @@ public class PryanyaVisualClient implements ClientModInitializer {
                 "key.pryanya.menu", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_RIGHT_SHIFT, CATEGORY
         ));
 
-        AttackEntityCallback.EVENT.register((player, world, hand, entity, hit) -> {
+        AttackEntityCallback.EVENT.register((player, world, hand, entity, hitResult) -> {
             if (world.isClientSide() && entity instanceof LivingEntity living) {
                 currentTarget = living;
                 lastTargetTime = System.currentTimeMillis();
@@ -130,8 +131,10 @@ public class PryanyaVisualClient implements ClientModInitializer {
         }
 
         if (showArmor) {
+            EquipmentSlot[] slots = {EquipmentSlot.FEET, EquipmentSlot.LEGS, EquipmentSlot.CHEST, EquipmentSlot.HEAD};
             int off = 0;
-            for (ItemStack s : mc.player.getInventory().armor) {
+            for (EquipmentSlot slot : slots) {
+                ItemStack s = mc.player.getItemBySlot(slot);
                 if (!s.isEmpty()) {
                     g.renderItem(s, sw / 2 + 96 + off, sh - 22);
                     g.renderItemDecorations(mc.font, s, sw / 2 + 96 + off, sh - 22);
